@@ -1,0 +1,37 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Виртуальное окружение
+.venv/
+.venv_new/
+venv/
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# Базы данных и резервные копии
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*cookly_backup*
+data/*.csv
+cookly_before_exe.db
+
+# Тесты и кэш
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+
+# Системные файлы
+.DS_Store
+Thumbs.db
