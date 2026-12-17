@@ -10,24 +10,29 @@ class Unit(unittest.TestCase):
         """Хеш отличается от пароля, соль уникальна, верный пароль принимается."""
         a,b=auth.hash_password('secret'),auth.hash_password('secret')
         self.assertNotEqual(a,b); self.assertNotEqual(a,'secret'); self.assertTrue(auth.verify_password('secret',a))
+
     def test_U02_wrong_hash(self):
         """Неверный пароль и повреждённый хеш отклоняются."""
         self.assertFalse(auth.verify_password('wrong',auth.hash_password('secret'))); self.assertFalse(auth.verify_password('secret','bad'))
+
     def test_U03_registration_validation(self):
         """Пустые поля и короткий пароль отклоняются без БД."""
         with patch.object(auth,'get_connection') as db:
             for u,p in [(' ','secret'),('user',''),('user','12345')]:
                 with self.subTest(u=u,p=p): self.assertFalse(auth.register_user(u,p)[0])
             db.assert_not_called()
+
     def test_U04_registration_success(self):
         """Регистрация нормализует логин и передаёт хеш в INSERT."""
         with patch.object(auth,'get_connection') as db, patch.object(auth,'hash_password',return_value='hash'):
             self.assertTrue(auth.register_user(' user ','123456')[0]); self.assertEqual(db.return_value.__enter__.return_value.execute.call_args.args[1],('user','hash'))
+
     def test_U05_duplicate(self):
         """Ошибка уникальности преобразуется в отказ регистрации."""
         with patch.object(auth,'get_connection') as db, patch.object(auth,'hash_password',return_value='hash'):
             db.return_value.__enter__.return_value.execute.side_effect=sqlite3.IntegrityError
             self.assertFalse(auth.register_user('user','123456')[0])
+
     def test_U06_login(self):
         """Вход возвращает ID и логин только при успешной проверке пароля."""
         with patch.object(auth,'get_connection') as db, patch.object(auth,'verify_password') as verify:
@@ -36,6 +41,7 @@ class Unit(unittest.TestCase):
             self.assertEqual(auth.login_user(' user ','secret'),{'id':7,'username':'user'})
             verify.return_value=False; self.assertIsNone(auth.login_user('user','wrong'))
             cursor.fetchone.return_value=None; self.assertIsNone(auth.login_user('unknown','secret'))
+
     def test_U07_product_validation(self):
         """Холодильник и покупки отклоняют пустое имя, нечисловое и неположительное количество."""
         for module,fn in [(pantry,pantry.add_product),(shopping,shopping.add_shopping_item)]:
@@ -43,9 +49,11 @@ class Unit(unittest.TestCase):
                 for name,q in [(' ',1),('Milk','abc'),('Milk',0),('Milk',-1)]:
                     with self.subTest(module=module.__name__,name=name,q=q): self.assertFalse(fn(1,name,q)[0])
                 db.assert_not_called()
+
     def test_U08_quantity(self):
         """Целое количество отображается без дробной части, дробное сохраняется."""
         self.assertEqual(pantry.format_quantity(2.0),'2'); self.assertEqual(pantry.format_quantity(2.5),'2.5')
+
     def test_U09_recipe_validation(self):
         """Рецепт проверяет название, время и формат ингредиентов."""
 
@@ -69,11 +77,13 @@ class Unit(unittest.TestCase):
                     self.assertFalse(result[0])
 
             db.assert_not_called()
+
     def test_U10_plan_validation(self):
         """План отклоняет неизвестный приём пищи, пустую и невозможную дату."""
         with patch.object(meal,'get_connection') as db:
             for date,kind in [('01.01.2027','Полдник'),('','Обед'),('31.02.2027','Обед')]: self.assertFalse(meal.add_meal_plan(1,1,date,kind)[0])
             db.assert_not_called()
+
     def test_U11_plan_branches(self):
         """План проверяет рецепт, занятость слота и сохраняет дату ISO."""
         with patch.object(meal,'get_connection') as db:
@@ -82,15 +92,18 @@ class Unit(unittest.TestCase):
             for rows,expected in [([None],False),([(1,),(2,)],False),([(1,),None],True)]:
                 fetch.side_effect=rows; self.assertEqual(meal.add_meal_plan(1,1,'01.02.2027','Обед')[0],expected)
             self.assertEqual(execute.call_args.args[1],(1,1,'2027-02-01','Обед'))
+
     def test_U12_empty_search(self):
         """Пустой поиск возвращает пустой список без БД."""
         for module,fn in [(meal,meal.search_recipes),(recipes,recipes.search_recipes_full)]:
             with patch.object(module,'get_connection') as db: self.assertEqual(fn('  '),[]); db.assert_not_called()
+
     def test_U13_recipe_mapping(self):
         """Подбор формирует число доступных продуктов и список недостающих."""
         with patch.object(recipes,'get_connection') as db:
             db.return_value.__enter__.return_value.execute.return_value.fetchall.side_effect=[[(1,'Soup','',10,3,2)],[(1,'Salt')]]
             result=recipes.find_recipes(1)[0]; self.assertEqual((result['total'],result['available'],result['missing']),(3,2,['Salt']))
+
     def test_U14_purchase_branches(self):
         """Отметка покупки добавляет продукт, снятие отметки не удаляет его, чужая запись отклоняется."""
         with patch.object(shopping,'get_connection') as db:
@@ -121,13 +134,16 @@ def handler(cls,name,**globals_):
     method=next(n for n in node.body if isinstance(n,ast.FunctionDef) and n.name==name)
     exec(compile(ast.Module(body=[method],type_ignores=[]),'main.py','exec'),globals_)
     return globals_[name]
+
 class Interface(unittest.TestCase):
     def setUp(self):
         self.screen=NS(username=NS(text=' user '),password=NS(text='secret'),status=NS(text=''),manager=MagicMock())
+
     def test_UI01_navigation(self):
         """Открытие регистрации, возврат и выход меняют текущий экран."""
         for cls,name,target in [('LoginScreen','open_register','register'),('RegisterScreen','go_back','login'),('HomeScreen','logout','login')]:
             handler(cls,name)(self.screen,None); self.assertEqual(self.screen.manager.current,target)
+
     def test_UI02_register(self):
         """Успешная регистрация заполняет логин и возвращает на экран входа; отказ показывает сообщение."""
         for ok in (False,True):
@@ -135,6 +151,7 @@ class Interface(unittest.TestCase):
             handler('RegisterScreen','register',register_user=fn)(self.screen,None)
             self.assertEqual(self.screen.status.text,'message'); self.assertEqual(self.screen.manager.current,'login' if ok else 'register')
             if ok: self.assertEqual(self.screen.manager.get_screen.return_value.username.text,'user')
+
     def test_UI03_login(self):
         """Успешный вход передаёт ID экранам и открывает главную; отказ показывает ошибку."""
         screens={n:MagicMock() for n in ['home','pantry','recipes','create_recipe','shopping','meal_planning']}
@@ -152,16 +169,19 @@ class Integration(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
         p=patch.object(database,'DB_PATH',Path(tmp.name)/'test.db'); p.start(); self.addCleanup(p.stop); database.init_db()
+
     def test_I01_register_persist(self):
         """Регистрация сохраняет нормализованный логин и хеш в реальной SQLite."""
         self.assertTrue(auth.register_user(' user ','123456')[0])
         with database.get_connection() as c: row=c.execute('SELECT username,password_hash FROM users').fetchone()
         c.close(); self.assertEqual(row[0],'user'); self.assertNotEqual(row[1],'123456'); self.assertTrue(auth.verify_password('123456',row[1]))
+
     def test_I02_duplicate(self):
         """Повторный логин отклоняется, в БД остаётся одна запись."""
         self.assertTrue(auth.register_user('user','123456')[0]); self.assertFalse(auth.register_user('user','abcdef')[0])
         with database.get_connection() as c: count=c.execute('SELECT COUNT(*) FROM users').fetchone()[0]
         c.close(); self.assertEqual(count,1)
+
     def test_I03_login(self):
         """Вход после регистрации работает через новое соединение; неверный пароль и неизвестный логин отклоняются."""
         self.assertTrue(auth.register_user('user','123456')[0]); user=auth.login_user(' user ','123456'); self.assertEqual(user['username'],'user'); self.assertGreater(user['id'],0)
@@ -171,6 +191,7 @@ class Integration(unittest.TestCase):
         for u,p in [('','123456'),('user','12345')]: self.assertFalse(auth.register_user(u,p)[0])
         with database.get_connection() as c: count=c.execute('SELECT COUNT(*) FROM users').fetchone()[0]
         c.close(); self.assertEqual(count,0)
+
     def test_I05_business_flow(self):
         """Создание рецепта, подбор, поиск, покупки и план взаимодействуют с SQLite."""
         auth.register_user('user','123456'); uid=auth.login_user('user','123456')['id']
