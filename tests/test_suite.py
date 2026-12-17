@@ -102,11 +102,21 @@ class Unit(unittest.TestCase):
 
 # Извлекаются оригинальные методы обработчиков без импорта Kivy.
 def handler(cls,name,**globals_):
-    tree = ast.parse(
-        (Path(__file__).resolve().parents[1] / 'main.py').read_text(
-            encoding='utf-8-sig'
-        )
+    # После разделения интерфейса каждый экран находится в отдельном модуле ui/screens.
+    screen_files = {
+        'LoginScreen': 'login_screen.py',
+        'RegisterScreen': 'register_screen.py',
+        'HomeScreen': 'home_screen.py',
+        'PantryScreen': 'pantry_screen.py',
+        'RecipesScreen': 'recipes_screen.py',
+        'CreateRecipeScreen': 'create_recipe_screen.py',
+        'ShoppingScreen': 'shopping_screen.py',
+        'MealPlanningScreen': 'meal_planning_screen.py',
+    }
+    source_path = (
+        Path(__file__).resolve().parents[1] / 'ui' / 'screens' / screen_files[cls]
     )
+    tree = ast.parse(source_path.read_text(encoding='utf-8-sig'))
     node=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name==cls)
     method=next(n for n in node.body if isinstance(n,ast.FunctionDef) and n.name==name)
     exec(compile(ast.Module(body=[method],type_ignores=[]),'main.py','exec'),globals_)

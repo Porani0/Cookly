@@ -104,7 +104,6 @@ def init_db(): #создаёт таблицы;
                 "ALTER TABLE recipe_ingredients ADD COLUMN unit TEXT"
             )
 
-        # Проверяем, есть ли поле source_url в recipes
         columns = connection.execute(
             "PRAGMA table_info(recipes)"
         ).fetchall()
